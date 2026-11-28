@@ -271,6 +271,12 @@ async def voice_status(request: Request) -> dict:
             request.app.state.local_llm_probe = asyncio.create_task(_probe_local_llm(request.app, pipeline.llm))
     return {
         "listener": listener.status() if listener else None,
+        "mode": pipeline.mode(),
+        "gemini": {
+            "configured": pipeline.gemini.configured,
+            "model": pipeline.gemini.model,
+        },
+        "live": pipeline.live.status() if pipeline.live else None,
         "llm": llm_info,
         "tts": {
             "available": pipeline.tts.available,
@@ -281,6 +287,46 @@ async def voice_status(request: Request) -> dict:
         "pending_approval": pipeline.pending_summary(),
         "recent_turns": len(pipeline.memory.recent_turns()),
     }
+
+
+@router.post("/api/voice/mode")
+async def voice_mode_set(request: Request) -> dict:
+    """Switch between 'auto' (Gemini + Offline fallback) and 'offline' (100% local)."""
+    try:
+        body = await request.json()
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail="Invalid JSON body.") from exc
+    mode = str((body or {}).get("mode") or "auto")
+    pipeline = request.app.state.pekka_pipeline
+    selected = pipeline.set_mode(mode)
+    if selected == "offline" and pipeline.live and pipeline.live.active:
+        await pipeline.live.stop()
+    return {"mode": selected, "gemini_configured": pipeline.gemini.configured}
+
+
+@router.post("/api/voice/live/start")
+async def voice_live_start(request: Request) -> dict:
+    """Start Jarvis-style Gemini Live bidirectional voice session."""
+    pipeline = request.app.state.pekka_pipeline
+    listener = getattr(request.app.state, "voice_listener", None)
+    live = getattr(request.app.state, "live_voice", None) or pipeline.live
+    if live is None:
+        raise HTTPException(status_code=503, detail="Live voice is not initialized.")
+    if listener and listener.enabled:
+        listener.stop()
+    try:
+        return await live.start()
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@router.post("/api/voice/live/stop")
+async def voice_live_stop(request: Request) -> dict:
+    pipeline = request.app.state.pekka_pipeline
+    live = getattr(request.app.state, "live_voice", None) or pipeline.live
+    if live is None:
+        return {"live": False}
+    return await live.stop()
 
 
 @router.post("/api/voice/listen/start")

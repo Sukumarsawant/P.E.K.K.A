@@ -10,6 +10,28 @@ ENGINE_DIR = Path(__file__).resolve().parent
 DEFAULT_CACHE_DIR = ENGINE_DIR / ".cache" / "parakeet"
 DEFAULT_WHISPER_CACHE_DIR = ENGINE_DIR / ".cache" / "whisper"
 
+
+def load_env_file(path: Path | None = None) -> None:
+    """Load key=value pairs from engine/.env into os.environ without overwriting existing env vars."""
+    target = path or (ENGINE_DIR / ".env")
+    if not target.is_file():
+        return
+    try:
+        for raw_line in target.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, _, val = line.partition("=")
+            key = key.strip()
+            val = val.strip().strip('"').strip("'")
+            if key and key not in os.environ:
+                os.environ[key] = val
+    except OSError:
+        pass
+
+
+load_env_file()
+
 DEFAULT_CORS_ORIGINS = (
     "http://localhost:3000",
     "http://127.0.0.1:3000",

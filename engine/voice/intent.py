@@ -28,8 +28,8 @@ Rules:
 - The user transcript is speech-to-text; ignore wake name "Hey P.E.K.K.A" / "P.E.K.K.A".
 - For pure conversation use intent="chat", tool=null.
 - For desktop actions use intent="tool" with tool.name="pekka_act".
-  pekka_act args: {"action":"click"|"double_click"|"right_click"|"click_text"|"type"|"type_into"|"hotkey"|"scroll"|"move"|"mouse_drag"|"list_windows"|"window_control"|"find_controls"|"read_window"|"open_folder"|"select_files"|"wait_for_window", ...}
-  click/type/hotkey/mouse_drag require permission; read/list/move/scroll/open_folder/select_files are lower risk.
+  pekka_act args: {"action":"click"|"double_click"|"right_click"|"click_text"|"type"|"type_into"|"hotkey"|"scroll"|"move"|"mouse_drag"|"list_windows"|"window_control"|"find_controls"|"read_window"|"open_folder"|"select_files"|"wait_for_window"|"open_app"|"find_apps"|"close_app"|"open_url"|"find_files"|"list_folder"|"open_path"|"recent_downloads"|"read_document"|"clipboard_get"|"clipboard_set"|"media"|"system_status", ...}
+  click/type/hotkey/mouse_drag/close_app/clipboard_set require permission; open_app/open_folder/find_files/read_document/media/system_status/read/list/move/scroll are lower risk.
 - When asked to read, scan, or describe visible screen text (including "what's on my screen"), use tool.name="pekka_ocr" with empty args. The tool output is the recognized screen text; use it to answer.
 - When asked to capture or take a screenshot, use tool.name="pekka_screen" with empty args.
 - Never pay, send, buy, delete, confirm, submit, restart, shutdown. intent="blocked".
@@ -178,6 +178,81 @@ def offline_fallback_intent(transcript: str, *, wake_name: str = "P.E.K.K.A") ->
             raw={"source": "offline_rule"},
         )
 
+    if re.search(r"\b(system status|cpu|memory|ram|battery|disk space|pc health)\b", low):
+        return Intent(
+            intent="tool",
+            tool={"name": "pekka_act", "args": {"action": "system_status"}},
+            response_text="Checking system status.",
+            requires_approval=False,
+            reason="system status",
+            raw={"source": "offline_rule"},
+        )
+
+    if re.search(r"\b(recent downloads|what did i download|latest download)\b", low):
+        return Intent(
+            intent="tool",
+            tool={"name": "pekka_act", "args": {"action": "recent_downloads"}},
+            response_text="Checking recent downloads.",
+            requires_approval=False,
+            reason="recent downloads",
+            raw={"source": "offline_rule"},
+        )
+
+    if re.search(r"\b(mute|unmute|volume up|volume down|pause music|play music|next track|previous track)\b", low):
+        cmd_map = {
+            "mute": "mute",
+            "unmute": "mute",
+            "volume up": "volume_up",
+            "volume down": "volume_down",
+            "pause music": "play_pause",
+            "play music": "play_pause",
+            "next track": "next",
+            "previous track": "previous",
+        }
+        chosen = next((v for k, v in cmd_map.items() if k in low), "play_pause")
+        return Intent(
+            intent="tool",
+            tool={"name": "pekka_act", "args": {"action": "media", "command": chosen}},
+            response_text=f"Done.",
+            requires_approval=False,
+            reason="media control",
+            raw={"source": "offline_rule"},
+        )
+
+    m_url = re.match(r"^open\s+((?:https?://)?[\w-]+(?:\.[\w-]+)+(?:/\S*)?)$", low)
+    if m_url:
+        return Intent(
+            intent="tool",
+            tool={"name": "pekka_act", "args": {"action": "open_url", "url": m_url.group(1)}},
+            response_text=f"Opening {m_url.group(1)}.",
+            requires_approval=False,
+            reason="open url",
+            raw={"source": "offline_rule"},
+        )
+
+    m_find = re.match(r"^(?:find|search)\s+(?:file|files\s+)?(.+)$", low)
+    if m_find:
+        return Intent(
+            intent="tool",
+            tool={"name": "pekka_act", "args": {"action": "find_files", "query": m_find.group(1).strip()}},
+            response_text=f"Searching for {m_find.group(1).strip()}.",
+            requires_approval=False,
+            reason="find files",
+            raw={"source": "offline_rule"},
+        )
+
+    m_app = re.match(r"^(?:open|launch|start)\s+(.+)$", low)
+    if m_app:
+        target_app = cleaned[m_app.start(1) :].strip()
+        return Intent(
+            intent="tool",
+            tool={"name": "pekka_act", "args": {"action": "open_app", "name": target_app}},
+            response_text=f"Opening {target_app}.",
+            requires_approval=False,
+            reason="open app",
+            raw={"source": "offline_rule"},
+        )
+
     if re.search(r"\b(read|what'?s on|what is on|scan)\b.*\bscreen\b|\bocr\b", low):
         return Intent(
             intent="tool",
@@ -255,6 +330,11 @@ async def detect_intent(
         )
     if llm is None:
         return offline_fallback_intent(transcript, wake_name=wake_name)
+    # Fast-path unambiguous desktop commands and safety blocks in <1ms instead of
+    # waiting several seconds on a local CPU LLM that may misclassify them.
+    fast = offline_fallback_intent(transcript, wake_name=wake_name)
+    if fast.intent in {"blocked", "tool", "needs_approval"} and fast.tool_name != "pekka_run_task":
+        return fast
     payload: dict[str, Any] = {"transcript": transcript, "wake_name": wake_name}
     if context:
         payload["memory_context"] = context

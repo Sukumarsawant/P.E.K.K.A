@@ -12,8 +12,16 @@ BLOCKED_ACTIONS = {
     "pay", "purchase", "buy", "send", "submit", "confirm", "delete", "delete_path",
     "post", "post_message", "shutdown", "restart", "format", "wipe", "run_command",
 }
-ALWAYS_ASK = {"click", "double_click", "right_click", "click_text", "type", "type_into", "hotkey", "mouse_drag"}
-LOW_RISK = {"move", "scroll", "list_windows", "find_controls", "read_screen", "read_window", "find_text", "screenshot", "open_folder", "select_files", "wait_for_window"}
+ALWAYS_ASK = {
+    "click", "double_click", "right_click", "click_text", "type", "type_text", "type_into",
+    "hotkey", "mouse_drag", "close_app", "clipboard_set",
+}
+LOW_RISK = {
+    "move", "scroll", "list_windows", "find_controls", "read_screen", "read_window", "find_text",
+    "screenshot", "open_folder", "select_files", "wait_for_window",
+    "open_app", "find_apps", "open_url", "find_files", "list_folder", "open_path",
+    "recent_downloads", "read_document", "clipboard_get", "media", "system_status",
+}
 READ_ONLY_TOOLS = {"pekka_ocr", "pekka_screen"}
 BLOCKED_WORDS = (
     "pay", "payment", "purchase", "buy", "checkout", "order", "send", "submit",

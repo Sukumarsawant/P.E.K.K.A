@@ -27,9 +27,16 @@ if (-not (Test-Path $venvPython)) {
         throw "Python 3 is not installed. Install Python 3.11 or newer, then run this launcher again."
     }
 }
-Write-Host "Installing or updating offline speech backend dependencies..."
-& $venvPython -m pip install -r (Join-Path $root "engine\requirements.txt")
-if ($LASTEXITCODE -ne 0) { throw "Python backend dependency installation failed." }
+& $venvPython -c "import fastapi,uvicorn,sherpa_onnx,faster_whisper,av,mss,rapidocr_onnxruntime,cv2,pyautogui,sounddevice,onnxruntime,google.genai,httpx,psutil,pyperclip,pypdf,docx,openpyxl,pptx" 2>$null
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Installing or updating offline speech backend dependencies..."
+    & $venvPython -m pip install -r (Join-Path $root "engine\requirements.txt")
+    if ($LASTEXITCODE -ne 0) {
+        & $venvPython -c "import fastapi,uvicorn,sherpa_onnx,rapidocr_onnxruntime,pyautogui" 2>$null
+        if ($LASTEXITCODE -ne 0) { throw "Python backend dependency installation failed." }
+        Write-Warning "Some optional packages could not be updated (offline?); continuing with installed packages."
+    }
+}
 
 # 3) Ensure the local LLM runtime and configured model are ready.
 $ollamaExe = Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe"

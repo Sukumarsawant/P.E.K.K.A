@@ -6,6 +6,7 @@ import {
   checkBackendHealth,
   getVoiceStatus,
   runVoiceAgentBlob,
+  startVoiceListener,
   stopVoiceListener,
 } from "@/lib/speechApi";
 
@@ -214,6 +215,9 @@ export function usePekkaState({
             event: vs.listener.event,
           },
           llm: vs.llm,
+          gemini: vs.gemini,
+          mode: vs.mode,
+          live: vs.live,
           tts: vs.tts,
         });
         if (voiceDiagnosticsKeyRef.current !== diagnosticsKey) {
@@ -247,7 +251,7 @@ export function usePekkaState({
         }
       }
       statusPollActiveRef.current = false;
-    }, 900);
+    }, 350);
     return () => {
       active = false;
       window.clearInterval(timer);
@@ -345,6 +349,7 @@ export function usePekkaState({
         if (activeSessionIdRef.current !== targetSessionId) return;
         dispatch({ type: "SLEEP" });
         manualSessionRef.current = false;
+        startVoiceListener().catch(() => {});
       }, successHoldMs);
     },
     [scheduleTimer, successHoldMs]
@@ -549,6 +554,7 @@ export function usePekkaState({
     dispatch({ type: "SLEEP" });
     listenerSessionRef.current = false;
     manualSessionRef.current = false;
+    startVoiceListener().catch(() => {});
   }, [cleanupAudioResources, clearAllTimers]);
 
   const handlePillClick = useCallback(() => {

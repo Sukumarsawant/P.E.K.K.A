@@ -42,6 +42,20 @@ def _get_ocr() -> RapidOCR:
     return _ocr_engine
 
 
+def warm_vision() -> None:
+    """Pre-warm RapidOCR and Start Menu app index at backend startup (Jarvis-style)."""
+    try:
+        _get_ocr()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from engine.vision.desktop_actions import warm_app_index
+
+        warm_app_index()
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def capture_screen() -> tuple[bytes, int, int]:
     """Capture the primary monitor and return (PNG bytes, width, height)."""
     with mss.mss() as sct:
@@ -310,6 +324,80 @@ def execute_action(action: dict[str, Any]) -> dict[str, Any]:
                 extension=str(action.get("extension") or ""),
             )
 
+        if kind == "open_app":
+            from engine.vision.desktop_actions import open_app
+
+            return open_app(str(action.get("name") or action.get("app") or ""))
+
+        if kind == "find_apps":
+            from engine.vision.desktop_actions import find_apps
+
+            return find_apps(str(action.get("query") or action.get("name") or ""))
+
+        if kind == "close_app":
+            from engine.vision.desktop_actions import close_app
+
+            return close_app(str(action.get("name") or action.get("app") or ""))
+
+        if kind == "open_url":
+            from engine.vision.desktop_actions import open_url
+
+            return open_url(str(action.get("url") or ""))
+
+        if kind == "find_files":
+            from engine.vision.desktop_actions import find_files
+
+            return find_files(
+                str(action.get("query") or ""),
+                folder=str(action.get("folder") or ""),
+                extension=str(action.get("extension") or ""),
+                limit=int(action.get("limit") or 20),
+            )
+
+        if kind == "list_folder":
+            from engine.vision.desktop_actions import list_folder
+
+            return list_folder(str(action.get("path") or action.get("folder") or "Desktop"))
+
+        if kind == "open_path":
+            from engine.vision.desktop_actions import open_path
+
+            return open_path(str(action.get("path") or ""))
+
+        if kind == "recent_downloads":
+            from engine.vision.desktop_actions import recent_downloads
+
+            return recent_downloads(limit=int(action.get("limit") or 10))
+
+        if kind == "read_document":
+            from engine.vision.docs import read_document
+
+            return read_document(
+                str(action.get("path") or ""),
+                query=str(action.get("query") or ""),
+                limit=int(action.get("limit") or 6),
+            )
+
+        if kind == "clipboard_get":
+            from engine.vision.desktop_actions import clipboard_get
+
+            return clipboard_get()
+
+        if kind == "clipboard_set":
+            from engine.vision.desktop_actions import clipboard_set
+
+            return clipboard_set(str(action.get("text") or ""))
+
+        if kind == "media":
+            from engine.vision.desktop_actions import media_control
+
+            return media_control(str(action.get("command") or action.get("subaction") or "play_pause"))
+
+        if kind == "system_status":
+            from engine.vision.desktop_actions import system_status
+
+            return system_status()
+
         if kind == "mouse_drag":
             x1, y1 = _scale_point(int(action.get("x1", 0)), int(action.get("y1", 0)), int(action.get("src_w") or 0), int(action.get("src_h") or 0))
             x2, y2 = _scale_point(int(action.get("x2", 0)), int(action.get("y2", 0)), int(action.get("src_w") or 0), int(action.get("src_h") or 0))
@@ -317,9 +405,15 @@ def execute_action(action: dict[str, Any]) -> dict[str, Any]:
             pyautogui.dragTo(x2, y2, duration=0.25, button="left")
             return {"success": True, "message": f"dragged from ({x1},{y1}) to ({x2},{y2})"}
 
-        if kind == "type":
+        if kind in {"type", "type_text"}:
             text = str(action.get("text", ""))
-            pyautogui.write(text, interval=0.02)
+            if not text:
+                return {"success": False, "message": "type requires 'text'"}
+            if len(text) > 6 or not text.isascii():
+                from engine.vision.desktop_actions import paste_text
+
+                return paste_text(text)
+            pyautogui.write(text, interval=0.015)
             return {"success": True, "message": f"typed {len(text)} chars"}
 
         if kind == "hotkey":
