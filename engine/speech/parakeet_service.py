@@ -191,12 +191,38 @@ class ParakeetService:
         for folder in (root / model_name, cache / model_name, root / DEFAULT_MODEL, cache / DEFAULT_MODEL, root / SMALL_MODEL, cache / SMALL_MODEL):
             if _is_model_dir(folder):
                 return folder.resolve()
+
+        # Jarvis keeps the same sherpa-onnx Parakeet weights in its per-user
+        # voice cache. Reuse those files when present instead of downloading a
+        # second copy for Offline-Voice-Agent.
+        jarvis_voice = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "JARVIS" / "voice"
+        shared_root = jarvis_voice / "parakeet"
+        for folder in (
+            shared_root / model_name,
+            shared_root / DEFAULT_MODEL,
+            shared_root / SMALL_MODEL,
+        ):
+            if _is_model_dir(folder):
+                logger.info("Using shared Jarvis Parakeet model at %s", folder)
+                return folder.resolve()
         for archive_name in ARCHIVES:
             src = cache / "downloads" / archive_name
             if src.is_file():
                 _unpack_archive(src, root)
                 folder = root / archive_name.removesuffix(".tar.bz2")
                 if _is_model_dir(folder):
+                    return folder.resolve()
+
+        # A Jarvis archive may exist before its model has been unpacked.
+        # Extract it into Jarvis's own cache so both projects continue sharing
+        # one installation of the weights.
+        for archive_name in ARCHIVES:
+            src = jarvis_voice / "downloads" / archive_name
+            if src.is_file():
+                _unpack_archive(src, shared_root)
+                folder = shared_root / archive_name.removesuffix(".tar.bz2")
+                if _is_model_dir(folder):
+                    logger.info("Unpacked shared Jarvis Parakeet model %s", folder.name)
                     return folder.resolve()
 
         if self.config.local_files_only or _bool(os.getenv("PEKKA_PARAKEET_OFFLINE_ONLY"), False):
