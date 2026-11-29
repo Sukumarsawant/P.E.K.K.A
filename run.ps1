@@ -90,6 +90,10 @@ if (-not @($ollamaTags.models | Where-Object { $_.name -like "llama3.2*" }).Coun
 }
 
 # 4) Start the speech backend if it isn't already running
+$backendRefresh = Join-Path $root "engine\restart_stale_backend.ps1"
+& powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File $backendRefresh -Root "$root" -PythonExe "$venvPython"
+if ($LASTEXITCODE -ne 0) { throw "Could not safely refresh the existing P.E.K.K.A. backend. Close it manually, then run this launcher again." }
+
 $backendReady = $false
 try {
     $resp = Invoke-WebRequest -Uri "http://127.0.0.1:8000/health" -UseBasicParsing -TimeoutSec 2
@@ -106,7 +110,7 @@ try {
     }
     Write-Host "Starting speech backend (FastAPI + Parakeet / Whisper)..."
     Start-Process -FilePath $venvPython `
-        -ArgumentList "-m", "uvicorn", "engine.main:app", "--host", "127.0.0.1", "--port", "8000", "--no-access-log" `
+        -ArgumentList "-m", "uvicorn", "--app-dir", "`"$root`"", "engine.main:app", "--host", "127.0.0.1", "--port", "8000", "--no-access-log" `
         -WorkingDirectory $root -WindowStyle Hidden
 }
 

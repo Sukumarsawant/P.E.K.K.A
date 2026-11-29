@@ -60,7 +60,10 @@ DIRECT_ACTIONS = {t["name"] for t in JARVIS_TOOLS} - {"read_screen", "screenshot
 def direct_call_to_intent(name: str, args: dict[str, Any], *, response_text: str = "", done: bool = False) -> Intent:
     """Convert a native tool call (e.g. from Gemini) into an Intent checked by PermissionLayer."""
     clean_args = dict(args or {})
-    if name == "read_screen":
+    action = str(clean_args.get("action") or "").lower()
+    if name in {"read_screen", "screen_text", "ocr_screen"} or (
+        name == "pekka_act" and action in {"screen_text", "read_screen", "ocr_screen"}
+    ):
         return Intent(intent="tool", tool={"name": "pekka_ocr", "args": {}}, response_text=response_text, raw={"done": done, "direct": name})
     if name == "screenshot":
         return Intent(intent="tool", tool={"name": "pekka_screen", "args": {}}, response_text=response_text, raw={"done": done, "direct": name})

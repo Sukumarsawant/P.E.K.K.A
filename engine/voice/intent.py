@@ -29,11 +29,13 @@ Rules:
 - For pure conversation use intent="chat", tool=null.
 - For desktop actions use intent="tool" with tool.name="pekka_act".
   pekka_act args: {"action":"click"|"double_click"|"right_click"|"click_text"|"type"|"type_into"|"hotkey"|"scroll"|"move"|"mouse_drag"|"list_windows"|"window_control"|"find_controls"|"read_window"|"open_folder"|"select_files"|"wait_for_window"|"open_app"|"find_apps"|"close_app"|"open_url"|"find_files"|"list_folder"|"open_path"|"recent_downloads"|"read_document"|"clipboard_get"|"clipboard_set"|"media"|"system_status", ...}
-  click/type/hotkey/mouse_drag/close_app/clipboard_set require permission; open_app/open_folder/find_files/read_document/media/system_status/read/list/move/scroll are lower risk.
+  Ordinary clicks, including icon or coordinate clicks, typing, navigation, scrolling, and window focus changes are allowed when the user asks for them. Use click_text or include a target label when available. Ask only for risky targets such as Send, Pay, Buy, Delete, Submit, Post, Confirm, Install, or Sign out. Closing apps/windows, file changes, and commands follow their configured permission policy. Never type passwords or payment details.
 - When asked to read, scan, or describe visible screen text (including "what's on my screen"), use tool.name="pekka_ocr" with empty args. The tool output is the recognized screen text; use it to answer.
 - When asked to capture or take a screenshot, use tool.name="pekka_screen" with empty args.
-- Never pay, send, buy, delete, confirm, submit, restart, shutdown. intent="blocked".
+- For risky UI targets (Send, Pay, Buy, Delete, Submit, Post, Confirm, Install, Sign out), return the requested click as a tool action; the permission layer will ask first. Never carry out a payment, irreversible deletion, or external send without approval.
+- Block direct destructive system requests such as wiping or formatting a drive, and never type passwords or payment credentials.
 - If action needs user confirmation, intent="needs_approval", requires_approval=true.
+- Do not request approval solely because an action is a click or typing; the permission layer checks the target and action risk.
 - For multi-step tasks where you need tool output before the next step, set "done": false.
 - Keep response_text short.
 """
@@ -68,12 +70,19 @@ def _coerce_intent(data: dict[str, Any], transcript: str) -> Intent:
         tool = None
     if tool is not None:
         name = tool.get("name")
-        if name not in TOOL_NAMES:
-            tool = None
-            intent = "noop"
         args = tool.get("args", {}) if tool else {}
         if not isinstance(args, dict):
             args = {}
+        # Older/local models sometimes call this screen_text or return it as an
+        # action. Normalize those aliases to the explicit read-only OCR tool.
+        action = str(args.get("action") or "").lower()
+        if name in {"screen_text", "read_screen", "ocr_screen"} or (
+            name == "pekka_act" and action in {"screen_text", "read_screen", "ocr_screen"}
+        ):
+            name, args = "pekka_ocr", {}
+        elif name not in TOOL_NAMES:
+            tool = None
+            intent = "noop"
         tool = {"name": name, "args": args} if tool else None
     response = str(data.get("response_text") or "").strip()
     return Intent(
@@ -122,7 +131,8 @@ def offline_fallback_intent(transcript: str, *, wake_name: str = "P.E.K.K.A") ->
         return Intent(intent="noop", response_text="", raw={})
     low = cleaned.lower().strip()
 
-    if re.search(r"\b(delete|wipe|format|shutdown|restart|pay|purchase|buy)\b", low):
+    explicit_ui_action = re.match(r"^(double click|right click|click|type)\b", low)
+    if not explicit_ui_action and re.search(r"\b(delete|wipe|format|shutdown|restart|pay|purchase|buy)\b", low):
         return Intent(
             intent="blocked",
             tool=None,
@@ -278,7 +288,7 @@ def offline_fallback_intent(transcript: str, *, wake_name: str = "P.E.K.K.A") ->
         kind_raw = m_click.group(1)
         target = cleaned[m_click.start(2) :].strip()
         return Intent(
-            intent="needs_approval",
+            intent="tool",
             tool={
                 "name": "pekka_act",
                 "args": {
@@ -287,7 +297,7 @@ def offline_fallback_intent(transcript: str, *, wake_name: str = "P.E.K.K.A") ->
                 },
             },
             response_text=f"Clicking {target}.",
-            requires_approval=True,
+            requires_approval=False,
             reason="click UI element",
             raw={"source": "offline_rule"},
         )
@@ -295,10 +305,10 @@ def offline_fallback_intent(transcript: str, *, wake_name: str = "P.E.K.K.A") ->
     m_type = re.match(r"^type\s+(.+)$", cleaned, re.I)
     if m_type:
         return Intent(
-            intent="needs_approval",
+            intent="tool",
             tool={"name": "pekka_act", "args": {"action": "type", "text": m_type.group(1).strip()}},
             response_text="Typing text.",
-            requires_approval=True,
+            requires_approval=False,
             reason="type text",
             raw={"source": "offline_rule"},
         )

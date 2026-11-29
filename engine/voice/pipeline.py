@@ -418,10 +418,11 @@ class PekkaPipeline:
         spoken: PiperSpeechResult | None = None
         if speak and response_text:
             if play_local:
-                # Start local playback immediately without blocking the HTTP response to the pill UI.
+                # Keep this voice turn active until playback finishes. This also
+                # keeps the always-on listener from hearing and reacting to its
+                # own spoken response, and lets the pill sleep only afterward.
                 self.tts.stop()
-                asyncio.create_task(self.tts.speak(response_text, play_local=True))
-                spoken = PiperSpeechResult(spoken=True, sentences=1, audio_base64=None)
+                spoken = await self.tts.speak(response_text, play_local=True)
             else:
                 spoken = await self.tts.speak(response_text, play_local=False)
         return PekkaPipelineResult(

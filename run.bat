@@ -125,6 +125,9 @@ if /i "%~1"=="--check" goto :CHECK_OK
 
 REM --- 5) Start FastAPI P.E.K.K.A backend (auto-loads engine\.env) ---
 echo [5/6] Starting P.E.K.K.A backend on http://127.0.0.1:8000...
+REM Restart only this project's backend when source files changed after it started.
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\engine\restart_stale_backend.ps1" -Root "%ROOT%" -PythonExe "%VENV_PY%"
+if errorlevel 1 goto :ERR_BACKEND_REFRESH
 set "START_BACKEND=1"
 powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -Command "try { $h=Invoke-RestMethod -Uri 'http://127.0.0.1:8000/health' -TimeoutSec 2; if(-not ($h.model -like '*parakeet*' -or $h.model -like '*whisper*')){ exit 3 }; try { $vs=Invoke-RestMethod -Uri 'http://127.0.0.1:8000/api/voice/status' -TimeoutSec 2; if($null -ne $vs.mode){ exit 0 } else { exit 2 } } catch { exit 2 } } catch { exit 1 }"
 set "HCODE=%ERRORLEVEL%"
@@ -136,12 +139,12 @@ if "%HCODE%"=="0" (
     goto :WAIT_BACKEND
 )
 if "%HCODE%"=="2" (
-    echo        Stopping older P.E.K.K.A backend instance to apply latest updates...
-    for /f "tokens=5" %%P in ('netstat -ano 2^>nul ^| findstr "127.0.0.1:8000.*LISTENING"') do taskkill /PID %%P /F >nul 2>&1
-    timeout /t 1 /nobreak >nul
+    echo [ERROR] Existing speech backend did not pass its compatibility check.
+    echo         Close that backend manually, then run this launcher again.
+    goto :ERR_BACKEND_REFRESH
 )
 
-start "PEKKA-Backend" /MIN "%VENV_PY%" -m uvicorn engine.main:app --host 127.0.0.1 --port 8000 --no-access-log
+start "PEKKA-Backend" /MIN "%VENV_PY%" -m uvicorn --app-dir "%ROOT%" engine.main:app --host 127.0.0.1 --port 8000 --no-access-log
 
 :WAIT_BACKEND
 echo        Waiting for speech models ^(Parakeet / Whisper^) to be ready...
@@ -164,9 +167,6 @@ if errorlevel 1 (
     pause
 )
 
-if "%START_BACKEND%"=="1" (
-    for /f "tokens=5" %%P in ('netstat -ano 2^>nul ^| findstr "127.0.0.1:8000.*LISTENING"') do taskkill /PID %%P /F >nul 2>&1
-)
 goto :EOF
 
 :CHECK_OK
@@ -205,5 +205,10 @@ exit /b 1
 
 :ERR_PORT8000
 echo [ERROR] Another non-P.E.K.K.A service is occupying port 8000. Close it and retry.
+pause
+exit /b 1
+
+:ERR_BACKEND_REFRESH
+echo [ERROR] Could not safely refresh the speech backend. Close the existing P.E.K.K.A backend and retry.
 pause
 exit /b 1
