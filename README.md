@@ -1,3 +1,4 @@
+
 # P.E.K.K.A
 
 <img width="562" height="215" alt="P.E.K.K.A Banner" src="https://github.com/user-attachments/assets/628b21dd-a763-4777-88da-58d00a7c046c" />
@@ -8,10 +9,10 @@ Voice transcription runs locally through NVIDIA Parakeet (`sherpa-onnx`) with Fa
 
 ## Demo
 
-[![Watch P.E.K.K.A Demo on YouTube](https://img.youtube.com/vi/5EtpCm2k6vY/hqdefault.jpg)](https://youtu.be/5EtpCm2k6vY)
+https://github.com/user-attachments/assets/d25c74be-babc-4d87-9ba7-060ca2d8a6b5
+
 
 - **YouTube Demo:** [Watch P.E.K.K.A Demo on YouTube](https://youtu.be/5EtpCm2k6vY)
-- **Local Demo Video (`25.7 MB`):** [`docs/assets/pekka-demo.mp4`](docs/assets/pekka-demo.mp4)
 
 ### Screenshots
 
