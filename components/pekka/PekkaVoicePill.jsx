@@ -86,12 +86,12 @@ function getAriaLabel(status, hasRetryBlob, backendHealth, voiceDiagnostics) {
       if (voiceDiagnostics?.listener?.state === "listening_utterance") {
         return "Pekka heard the wake name and is listening for your command.";
       }
-      return "PEKKA listening. Click to stop and transcribe.";
+      return "PEKKA listening. Pause briefly to submit automatically.";
     case PEKKA_STATES.EXECUTING:
       if (voiceDiagnostics?.listener?.enabled && voiceDiagnostics.listener.state !== "idle") {
         return "Pekka is understanding your request and will speak the result.";
       }
-      return "PEKKA transcribing audio. Click to cancel and return to sleep.";
+      return "PEKKA is working. It will return to sleep after it finishes speaking.";
     case PEKKA_STATES.SUCCESS:
       if (voiceDiagnostics?.listener?.event?.phase === "success") {
         return "Pekka has replied and will return to sleep automatically.";
@@ -176,7 +176,7 @@ function PekkaPillShell({
       ? "Listening (engine offline)..."
       : backendHealth.modelStatus === "loading"
         ? "Listening (model loading)..."
-        : "Listening... tap to send";
+        : "Listening... pause to send";
 
   const handleKeyDown = (event) => {
     if (event.key === "Escape" && !isSleeping) {

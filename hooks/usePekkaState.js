@@ -196,6 +196,7 @@ export function usePekkaState({
   const listenerSessionRef = useRef(false);
   const statusPollActiveRef = useRef(false);
   const voiceDiagnosticsKeyRef = useRef("");
+  const autoSubmitRef = useRef(null);
 
   useEffect(() => {
     if (!backendHealth.ready) return undefined;
@@ -280,6 +281,7 @@ export function usePekkaState({
   const { audioLevels, startRecording, stopRecording, cleanupAudioResources } =
     useVoiceRecorder({
       onUnexpectedError: handleRecorderError,
+      onSpeechEnd: () => autoSubmitRef.current?.(),
     });
 
   const clearAllTimers = useCallback(() => {
@@ -523,6 +525,13 @@ export function usePekkaState({
     }
   }, [stopRecording, submitAudioForTranscription]);
 
+  useEffect(() => {
+    autoSubmitRef.current = stopAndTranscribe;
+    return () => {
+      autoSubmitRef.current = null;
+    };
+  }, [stopAndTranscribe]);
+
   const retry = useCallback(async () => {
     if (
       statusRef.current !== PEKKA_STATES.ERROR ||
@@ -569,6 +578,9 @@ export function usePekkaState({
         }
         break;
       case PEKKA_STATES.EXECUTING:
+        // Keep the active turn alive while the assistant is working/speaking.
+        // The separate cancel control remains available for an explicit abort.
+        break;
       case PEKKA_STATES.SUCCESS:
         cancel();
         break;

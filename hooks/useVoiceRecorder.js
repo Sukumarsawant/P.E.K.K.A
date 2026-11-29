@@ -41,6 +41,7 @@ const PREFERRED_MIME_TYPES = [
 ];
 
 const METER_FRAME_INTERVAL_MS = 24;
+const SPEECH_END_SILENCE_MS = 900;
 const MIC_REQUEST_TIMEOUT_MS = 10000;
 
 function selectSupportedMimeType() {
@@ -142,7 +143,7 @@ async function acquireAudioStream() {
  * Manages microphone permission, MediaRecorder capture, Web Audio analyser levels,
  * and strict resource cleanup.
  */
-export function useVoiceRecorder({ onUnexpectedError } = {}) {
+export function useVoiceRecorder({ onUnexpectedError, onSpeechEnd } = {}) {
   const [audioLevels, setAudioLevels] = useState(IDLE_WAVEFORM_LEVELS);
 
   const mediaStreamRef = useRef(null);
@@ -155,10 +156,20 @@ export function useVoiceRecorder({ onUnexpectedError } = {}) {
   const isStoppingRef = useRef(false);
   const lastMeterUpdateRef = useRef(0);
   const onUnexpectedErrorRef = useRef(onUnexpectedError);
+  const onSpeechEndRef = useRef(onSpeechEnd);
+  const captureStartedAtRef = useRef(0);
+  const speechStartedAtRef = useRef(0);
+  const lastSpeechAtRef = useRef(0);
+  const speechEndSentRef = useRef(false);
+  const noiseFloorRef = useRef(0.003);
 
   useEffect(() => {
     onUnexpectedErrorRef.current = onUnexpectedError;
   }, [onUnexpectedError]);
+
+  useEffect(() => {
+    onSpeechEndRef.current = onSpeechEnd;
+  }, [onSpeechEnd]);
 
   const cleanupAudioResources = useCallback(() => {
     if (rafIdRef.current !== null) {
@@ -189,6 +200,11 @@ export function useVoiceRecorder({ onUnexpectedError } = {}) {
     mediaRecorderRef.current = null;
     isStartingRef.current = false;
     isStoppingRef.current = false;
+    captureStartedAtRef.current = 0;
+    speechStartedAtRef.current = 0;
+    lastSpeechAtRef.current = 0;
+    speechEndSentRef.current = false;
+    noiseFloorRef.current = 0.003;
     setAudioLevels(IDLE_WAVEFORM_LEVELS);
   }, []);
 
@@ -238,6 +254,23 @@ export function useVoiceRecorder({ onUnexpectedError } = {}) {
           sumSquares += normalized * normalized;
         }
         const rawRms = Math.sqrt(sumSquares / timeData.length);
+        const now = performance.now();
+        if (captureStartedAtRef.current && !speechEndSentRef.current) {
+          const speechThreshold = Math.max(0.009, noiseFloorRef.current * 2.4);
+          if (rawRms >= speechThreshold) {
+            if (!speechStartedAtRef.current) speechStartedAtRef.current = now;
+            lastSpeechAtRef.current = now;
+          } else if (!speechStartedAtRef.current) {
+            noiseFloorRef.current = noiseFloorRef.current * 0.92 + rawRms * 0.08;
+          } else if (
+            speechStartedAtRef.current &&
+            now - speechStartedAtRef.current >= 180 &&
+            now - lastSpeechAtRef.current >= SPEECH_END_SILENCE_MS
+          ) {
+            speechEndSentRef.current = true;
+            onSpeechEndRef.current?.();
+          }
+        }
         const gatedRms = Math.max(0, rawRms - 0.003);
         adaptivePeak = Math.max(0.035, Math.min(0.28, Math.max(adaptivePeak * 0.992, gatedRms * 1.15)));
         const instantEnvelope = Math.min(1, Math.pow(gatedRms / adaptivePeak, 0.72));
@@ -343,6 +376,11 @@ export function useVoiceRecorder({ onUnexpectedError } = {}) {
 
       mediaRecorderRef.current = recorder;
       recorder.start(250);
+      captureStartedAtRef.current = performance.now();
+      speechStartedAtRef.current = 0;
+      lastSpeechAtRef.current = 0;
+      speechEndSentRef.current = false;
+      noiseFloorRef.current = 0.003;
       startMeterLoop();
       isStartingRef.current = false;
       return true;

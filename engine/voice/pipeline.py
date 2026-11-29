@@ -122,7 +122,14 @@ class PekkaPipeline:
         except TypeError:
             return await asyncio.to_thread(self.stt.transcribe_file, str(audio_path))
 
-    async def execute_named_tool(self, name: str, args: dict[str, Any], *, approval: bool = False) -> dict[str, Any]:
+    async def execute_named_tool(
+        self,
+        name: str,
+        args: dict[str, Any],
+        *,
+        approval: bool = False,
+        on_before_execute: Any | None = None,
+    ) -> dict[str, Any]:
         """Run a Jarvis-style named tool directly through P.E.K.K.A's PermissionLayer & ToolExecutor."""
         intent = direct_call_to_intent(name, args)
         perm = self.permissions.check(intent, approval=approval)
@@ -136,6 +143,8 @@ class PekkaPipeline:
                 "pending": {"tool": intent.tool, "reason": perm.reason},
                 "prompt": f"Approval required for {perm.reason}. Say 'Yes, go ahead' to confirm or 'Cancel' to abort.",
             }
+        if on_before_execute is not None:
+            await on_before_execute()
         try:
             res = await self.tools.execute(intent)
             return res
@@ -231,6 +240,20 @@ class PekkaPipeline:
                 )
 
         context = self.memory.context_summary(limit=6)
+        acknowledged = False
+
+        async def acknowledge_action() -> None:
+            nonlocal acknowledged
+            if acknowledged or not (speak and play_local):
+                return
+            acknowledged = True
+            # Play this before starting screen/app work; the turn remains active
+            # until the action and the final spoken result have both completed.
+            try:
+                await self.tts.speak("On it.", play_local=True)
+            except Exception:
+                # TTS trouble should not prevent a requested screen/app action.
+                pass
 
         # 4A) Gemini fast Flash native tool-calling path (when PEKKA_LLM_MODE != offline and key configured)
         if cleaned and self.gemini.configured:
@@ -240,7 +263,9 @@ class PekkaPipeline:
                     user_text=cleaned,
                     context_summary=context,
                     tool_schemas=JARVIS_TOOLS,
-                    execute_tool=lambda fn, fargs: self.execute_named_tool(fn, fargs, approval=approval),
+                    execute_tool=lambda fn, fargs: self.execute_named_tool(
+                        fn, fargs, approval=approval, on_before_execute=acknowledge_action
+                    ),
                 )
                 if gem.pending_approval is not None:
                     pend_intent = self._pending_intent or Intent(
@@ -313,6 +338,7 @@ class PekkaPipeline:
 
         if intent.tool is not None and permission.allowed:
             try:
+                await acknowledge_action()
                 tool_result = await self.tools.execute(intent)
             except ToolExecutionError as exc:
                 errors.append(f"tool execution failed: {exc}")
@@ -351,6 +377,7 @@ class PekkaPipeline:
                     if intent.tool is None or not permission.allowed:
                         break
                     try:
+                        await acknowledge_action()
                         tool_result = await self.tools.execute(intent)
                     except ToolExecutionError as exc:
                         errors.append(f"tool execution failed: {exc}")
