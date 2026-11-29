@@ -1,6 +1,16 @@
 # P.E.K.K.A
+<img width="562" height="215" alt="image" src="https://github.com/user-attachments/assets/628b21dd-a763-4777-88da-58d00a7c046c" />
 
 100% offline voice-to-action desktop controller built with Next.js, React, Tailwind CSS, Tauri 2, and a local FastAPI engine. Users control apps, folders, documents, and on-screen controls by voice without sending audio or screen captures to external cloud services.
+
+DEMO Images: 
+<img width="956" height="500" alt="Screenshot 2026-11-29 231755" src="https://github.com/user-attachments/assets/cca61cbf-f8aa-46f7-8da6-353b2b6cdc44" />
+<img width="952" height="502" alt="Screenshot 2026-11-29 231819" src="https://github.com/user-attachments/assets/f7a3b100-6f6e-47ee-abfd-30b0c6dcf9c9" />
+
+
+Demo Video
+https://youtu.be/5EtpCm2k6vY
+
 
 Voice transcription runs locally through NVIDIA Parakeet (`sherpa-onnx`) with Faster-Whisper as a local fallback. Intent resolution combines fast deterministic command rules with an optional local Ollama runtime (`llama3.2`), executes Windows UI Automation / RapidOCR / desktop actions through a capability permission gate, and speaks back via local Piper TTS or Windows System.Speech.
 
