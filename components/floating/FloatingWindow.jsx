@@ -392,7 +392,7 @@ export default function FloatingWindow() {
           blueOffset={20}
           data-tauri-drag-region
           role="region"
-          aria-label="NOVA voice pill"
+          aria-label="P.E.K.K.A voice pill"
           className="max-w-[calc(100vw-24px)] cursor-grab transition-[width,height] duration-200 ease-out active:cursor-grabbing"
         >
           <span

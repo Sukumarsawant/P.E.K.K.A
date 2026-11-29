@@ -3,6 +3,11 @@
 @source "../hooks";
 @source "../lib";
 
+:root {
+  --font-geist-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-geist-mono: "Cascadia Code", Consolas, ui-monospace, monospace;
+}
+
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);

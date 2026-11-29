@@ -1,12 +1,13 @@
 {
-  "name": "awaaz",
+  "name": "pekka",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:engine": "engine\\.venv\\Scripts\\python.exe -m unittest discover -s engine/tests -v"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.5",

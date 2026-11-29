@@ -216,9 +216,6 @@ export function usePekkaState({
             event: vs.listener.event,
           },
           llm: vs.llm,
-          gemini: vs.gemini,
-          mode: vs.mode,
-          live: vs.live,
           tts: vs.tts,
         });
         if (voiceDiagnosticsKeyRef.current !== diagnosticsKey) {

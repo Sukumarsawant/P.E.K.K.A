@@ -1,1 +1,1 @@
-"""Vision helpers for NOVA: screen capture, OCR, and desktop actions."""
+"""Vision helpers for P.E.K.K.A: screen capture, RapidOCR, UI Automation, and desktop actions."""

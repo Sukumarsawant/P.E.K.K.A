@@ -88,12 +88,12 @@ class ServerConfig:
 
 def load_config() -> ServerConfig:
     cache_dir = Path(
-        os.getenv("PEKKA_MODEL_CACHE_DIR") or os.getenv("NOVA_MODEL_CACHE_DIR") or str(DEFAULT_CACHE_DIR)
+        os.getenv("PEKKA_MODEL_CACHE_DIR") or str(DEFAULT_CACHE_DIR)
     ).expanduser().resolve()
     whisper_cache_dir = Path(
         os.getenv("PEKKA_WHISPER_CACHE_DIR", str(DEFAULT_WHISPER_CACHE_DIR))
     ).expanduser().resolve()
-    max_upload_mb = int(os.getenv("PEKKA_MAX_UPLOAD_MB") or os.getenv("NOVA_MAX_UPLOAD_MB") or "25")
+    max_upload_mb = int(os.getenv("PEKKA_MAX_UPLOAD_MB") or "25")
 
     model_name = (
         os.getenv("PEKKA_PARAKEET_MODEL")
@@ -121,10 +121,10 @@ def load_config() -> ServerConfig:
     )
 
     return ServerConfig(
-        host=(os.getenv("PEKKA_ENGINE_HOST") or os.getenv("NOVA_ENGINE_HOST") or "127.0.0.1").strip() or "127.0.0.1",
-        port=int(os.getenv("PEKKA_ENGINE_PORT") or os.getenv("NOVA_ENGINE_PORT") or "8000"),
+        host=(os.getenv("PEKKA_ENGINE_HOST") or "127.0.0.1").strip() or "127.0.0.1",
+        port=int(os.getenv("PEKKA_ENGINE_PORT") or "8000"),
         max_upload_bytes=max(1, max_upload_mb) * 1024 * 1024,
-        cors_origins=_parse_origins(os.getenv("PEKKA_CORS_ORIGINS") or os.getenv("NOVA_CORS_ORIGINS")),
+        cors_origins=_parse_origins(os.getenv("PEKKA_CORS_ORIGINS")),
         parakeet=parakeet_cfg,
         whisper=whisper_cfg,
     )

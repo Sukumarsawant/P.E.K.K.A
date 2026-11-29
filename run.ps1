@@ -27,7 +27,7 @@ if (-not (Test-Path $venvPython)) {
         throw "Python 3 is not installed. Install Python 3.11 or newer, then run this launcher again."
     }
 }
-& $venvPython -c "import fastapi,uvicorn,sherpa_onnx,faster_whisper,av,mss,rapidocr_onnxruntime,cv2,pyautogui,sounddevice,onnxruntime,google.genai,httpx,psutil,pyperclip,pypdf,docx,openpyxl,pptx" 2>$null
+& $venvPython -c "import fastapi,uvicorn,sherpa_onnx,faster_whisper,av,mss,rapidocr_onnxruntime,cv2,pyautogui,sounddevice,onnxruntime,httpx,psutil,pyperclip,pypdf,docx,openpyxl,pptx" 2>$null
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Installing or updating offline speech backend dependencies..."
     & $venvPython -m pip install -r (Join-Path $root "engine\requirements.txt")

@@ -1,13 +1,15 @@
 @echo off
 setlocal EnableExtensions EnableDelayedExpansion
-title P.E.K.K.A - All-in-One Setup and Launcher
+title P.E.K.K.A - 100%% Offline Voice-to-Action Launcher
 
 cd /d "%~dp0"
 set "ROOT=%CD%"
+set "CHECK_MODE=0"
+if /i "%~1"=="--check" set "CHECK_MODE=1"
 
 echo.
 echo =========================================================
-echo   P.E.K.K.A - Voice-to-Action System ^(Jarvis Sync^)
+echo   P.E.K.K.A - 100%% Offline Voice-to-Action Controller
 echo   All-in-One Setup, Dependency Check and Desktop Launcher
 echo =========================================================
 echo.
@@ -67,9 +69,9 @@ python -m venv "%VENV%"
 if errorlevel 1 goto :ERR_VENV
 
 :CHECK_PIP
-"%VENV_PY%" -c "import fastapi,uvicorn,sherpa_onnx,faster_whisper,av,mss,rapidocr_onnxruntime,cv2,pyautogui,sounddevice,onnxruntime,google.genai,httpx,psutil,pyperclip,pypdf,docx,openpyxl,pptx" >nul 2>&1
+"%VENV_PY%" -c "import fastapi,uvicorn,sherpa_onnx,faster_whisper,av,mss,rapidocr_onnxruntime,cv2,pyautogui,sounddevice,onnxruntime,httpx,psutil,pyperclip,pypdf,docx,openpyxl,pptx" >nul 2>&1
 if not errorlevel 1 (
-    echo        All backend Python packages already installed.
+    echo        All offline backend Python packages already installed.
     goto :STEP4
 )
 echo        Installing or updating backend packages from engine\requirements.txt...
@@ -94,7 +96,7 @@ echo        Ollama not found. Attempting official Windows installer...
 powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -Command "try { $s = Join-Path $env:TEMP 'ollama-install.ps1'; Invoke-WebRequest -UseBasicParsing -Uri 'https://ollama.com/install.ps1' -OutFile $s; & $s; Remove-Item -LiteralPath $s -Force -ErrorAction SilentlyContinue } catch { Write-Warning $_.Exception.Message }"
 if exist "%LOCALAPPDATA%\Programs\Ollama\ollama.exe" set "OLLAMA_EXE=%LOCALAPPDATA%\Programs\Ollama\ollama.exe"
 if not exist "%OLLAMA_EXE%" (
-    echo [WARN]  Ollama not installed. Fast-path offline rules and Gemini remain available.
+    echo [WARN]  Ollama not installed. Deterministic offline intent rules remain available.
     goto :STEP5
 )
 
@@ -113,33 +115,32 @@ if "%OCODE%"=="0" (
     goto :STEP5
 )
 if "%OCODE%"=="2" (
-    echo        Pulling llama3.2 model ^(first launch only^)...
+    echo        Pulling llama3.2 model ^(first online setup only^)...
     "%OLLAMA_EXE%" pull llama3.2
-    if errorlevel 1 echo [WARN]  Could not pull llama3.2. Fast-path offline rules and Gemini still work.
+    if errorlevel 1 echo [WARN]  Could not pull llama3.2. Deterministic offline intent rules remain active.
     goto :STEP5
 )
-echo [WARN]  Ollama service did not respond; fast-path offline rules and Gemini still work.
+echo [WARN]  Ollama service did not respond; deterministic offline intent rules remain active.
 
 :STEP5
 if /i "%~1"=="--check" goto :CHECK_OK
 
-REM --- 5) Start FastAPI P.E.K.K.A backend (auto-loads engine\.env) ---
-echo [5/6] Starting P.E.K.K.A backend on http://127.0.0.1:8000...
-REM Restart only this project's backend when source files changed after it started.
+REM --- 5) Start FastAPI P.E.K.K.A backend ---
+echo [5/6] Starting P.E.K.K.A offline backend on http://127.0.0.1:8000...
 powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\engine\restart_stale_backend.ps1" -Root "%ROOT%" -PythonExe "%VENV_PY%"
 if errorlevel 1 goto :ERR_BACKEND_REFRESH
 set "START_BACKEND=1"
-powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -Command "try { $h=Invoke-RestMethod -Uri 'http://127.0.0.1:8000/health' -TimeoutSec 2; if(-not ($h.model -like '*parakeet*' -or $h.model -like '*whisper*')){ exit 3 }; try { $vs=Invoke-RestMethod -Uri 'http://127.0.0.1:8000/api/voice/status' -TimeoutSec 2; if($null -ne $vs.mode){ exit 0 } else { exit 2 } } catch { exit 2 } } catch { exit 1 }"
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -Command "try { $h=Invoke-RestMethod -Uri 'http://127.0.0.1:8000/health' -TimeoutSec 2; if(-not ($h.model -like '*parakeet*' -or $h.model -like '*whisper*')){ exit 3 }; try { $vs=Invoke-RestMethod -Uri 'http://127.0.0.1:8000/api/voice/status' -TimeoutSec 2; if($vs.offline -eq $true){ exit 0 } else { exit 2 } } catch { exit 2 } } catch { exit 1 }"
 set "HCODE=%ERRORLEVEL%"
 
 if "%HCODE%"=="3" goto :ERR_PORT8000
 if "%HCODE%"=="0" (
-    echo        Up-to-date P.E.K.K.A backend already running.
+    echo        Up-to-date P.E.K.K.A offline backend already running.
     set "START_BACKEND=0"
     goto :WAIT_BACKEND
 )
 if "%HCODE%"=="2" (
-    echo [ERROR] Existing speech backend did not pass its compatibility check.
+    echo [ERROR] Existing speech backend did not pass its offline compatibility check.
     echo         Close that backend manually, then run this launcher again.
     goto :ERR_BACKEND_REFRESH
 )
@@ -147,12 +148,13 @@ if "%HCODE%"=="2" (
 start "PEKKA-Backend" /MIN "%VENV_PY%" -m uvicorn --app-dir "%ROOT%" engine.main:app --host 127.0.0.1 --port 8000 --no-access-log
 
 :WAIT_BACKEND
-echo        Waiting for speech models ^(Parakeet / Whisper^) to be ready...
+echo        Waiting for offline speech models ^(Parakeet / Whisper^) to be ready...
 powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -Command "for($i=0;$i -lt 120;$i++){ try{ $h=Invoke-RestMethod -Uri 'http://127.0.0.1:8000/health' -TimeoutSec 2; if($h.ready){ Write-Host ('       Backend ready (model=' + $h.model + ')'); exit 0 } } catch {}; Start-Sleep -Seconds 2 }; Write-Warning 'Backend readiness timed out; starting UI anyway.'; exit 0"
 
 REM --- 6) Launch Tauri floating desktop UI ---
 echo.
 echo [6/6] Starting P.E.K.K.A desktop app...
+taskkill /IM pekka.exe /F >nul 2>&1
 taskkill /IM app.exe /F >nul 2>&1
 for /f "tokens=5" %%P in ('netstat -ano 2^>nul ^| findstr ":3000.*LISTENING"') do taskkill /PID %%P /F >nul 2>&1
 timeout /t 1 /nobreak >nul
@@ -167,6 +169,9 @@ if errorlevel 1 (
     pause
 )
 
+if "%START_BACKEND%"=="1" (
+    for /f "tokens=5" %%P in ('netstat -ano 2^>nul ^| findstr "127.0.0.1:8000.*LISTENING"') do taskkill /PID %%P /F >nul 2>&1
+)
 goto :EOF
 
 :CHECK_OK
@@ -175,40 +180,40 @@ goto :EOF
 
 :ERR_NODE
 echo [ERROR] Node.js not found. Install Node.js from https://nodejs.org and retry.
-pause
+if "%CHECK_MODE%"=="0" pause
 exit /b 1
 
 :ERR_CARGO
 echo [ERROR] Rust/Cargo not found. Install from https://rustup.rs and retry.
-pause
+if "%CHECK_MODE%"=="0" pause
 exit /b 1
 
 :ERR_FRONTEND
 echo [ERROR] Frontend dependency installation failed.
-pause
+if "%CHECK_MODE%"=="0" pause
 exit /b 1
 
 :ERR_PYTHON
 echo [ERROR] Python 3.11+ not found. Install Python and retry.
-pause
+if "%CHECK_MODE%"=="0" pause
 exit /b 1
 
 :ERR_VENV
 echo [ERROR] Could not create Python virtual environment.
-pause
+if "%CHECK_MODE%"=="0" pause
 exit /b 1
 
 :ERR_PIP
-echo [ERROR] Core backend packages are missing. Connect to the internet once and retry.
-pause
+echo [ERROR] Core backend packages are missing. Connect to the internet once to install requirements, then run offline.
+if "%CHECK_MODE%"=="0" pause
 exit /b 1
 
 :ERR_PORT8000
 echo [ERROR] Another non-P.E.K.K.A service is occupying port 8000. Close it and retry.
-pause
+if "%CHECK_MODE%"=="0" pause
 exit /b 1
 
 :ERR_BACKEND_REFRESH
-echo [ERROR] Could not safely refresh the speech backend. Close the existing P.E.K.K.A backend and retry.
-pause
+echo [ERROR] Could not safely refresh the existing P.E.K.K.A backend on port 8000.
+if "%CHECK_MODE%"=="0" pause
 exit /b 1

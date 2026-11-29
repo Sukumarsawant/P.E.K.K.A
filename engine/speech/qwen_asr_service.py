@@ -14,7 +14,7 @@ from qwen_asr import Qwen3ASRModel
 
 from engine.config import QwenASRConfig
 
-logger = logging.getLogger("nova.qwen_asr")
+logger = logging.getLogger("pekka.qwen_asr")
 
 
 class ModelLoadingError(RuntimeError):

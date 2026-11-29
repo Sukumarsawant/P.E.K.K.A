@@ -1,16 +1,14 @@
-"""P.E.K.K.A voice-to-action pipeline (Jarvis dual-mode: Gemini Flash/Live online + 100% offline fallback)."""
+"""P.E.K.K.A 100% offline voice-to-action pipeline (STT -> Memory/Local LLM -> Permission -> Tool -> TTS)."""
 
 from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
 import json
-import os
 from pathlib import Path
 from typing import Any
 
 from engine.speech.transcript import addressed, clean_transcript
-from .gemini_llm import GeminiLLM, GeminiUnavailable
 from .intent import (
     INTENT_SYSTEM,
     Intent,
@@ -25,15 +23,7 @@ from .local_llm import LocalLLM, LocalLLMUnavailable, make_local_llm
 from .memory import SessionMemory
 from .permissions import PermissionDecision, PermissionLayer
 from .piper_tts import PiperSpeechResult, PiperTTS
-from .tools import JARVIS_TOOLS, ToolExecutionError, ToolExecutor, direct_call_to_intent
-
-JARVIS_SYSTEM = """You are P.E.K.K.A, a fast, composed Windows desktop voice assistant modelled on J.A.R.V.I.S.
-Rules:
-- Keep spoken replies concise (1-3 crisp sentences), direct, and natural for voice playback (no markdown/bullets).
-- When a task requires PC actions (opening apps/folders, finding/reading files, reading screen text, clicking, typing, copying), use the provided tools step by step rather than guessing.
-- Only claim an action succeeded if the tool result says success/ok. If a tool fails, state the real reason briefly.
-- Never initiate payments, purchases, irreversible deletions, or external message sends without explicit user approval.
-"""
+from .tools import ToolExecutionError, ToolExecutor, direct_call_to_intent
 
 
 @dataclass(frozen=True)
@@ -74,13 +64,12 @@ class PekkaPipelineResult:
 
 
 class PekkaPipeline:
-    """Jarvis-parity voice-to-action pipeline: Gemini Flash online + Ollama/Rules offline."""
+    """100% offline voice-to-action pipeline: Parakeet/Whisper STT -> Ollama/Rule Engine -> Permission -> Tools -> Piper/SAPI TTS."""
 
     def __init__(
         self,
         stt: Any,
         llm: LocalLLM | None | Any = ...,
-        gemini: GeminiLLM | None = None,
         tts: PiperTTS | None = None,
         permissions: PermissionLayer | None = None,
         tools: ToolExecutor | None = None,
@@ -89,14 +78,12 @@ class PekkaPipeline:
     ) -> None:
         self.stt = stt
         self.llm = make_local_llm() if llm is ... else llm
-        self.gemini = gemini or GeminiLLM()
         self.tts = tts or PiperTTS()
         self.permissions = permissions or PermissionLayer()
         self.tools = tools or ToolExecutor()
         self.memory = memory or SessionMemory()
         self.wake_name = wake_name
         self._pending_intent: Intent | None = None
-        self.live: Any | None = None
 
     def pending_summary(self) -> dict[str, Any] | None:
         if self._pending_intent is None:
@@ -106,15 +93,6 @@ class PekkaPipeline:
             "tool": self._pending_intent.tool,
             "reason": self._pending_intent.reason,
         }
-
-    def mode(self) -> str:
-        raw = os.getenv("PEKKA_LLM_MODE", "auto").strip().lower()
-        return "offline" if raw == "offline" else "auto"
-
-    def set_mode(self, mode: str) -> str:
-        clean = "offline" if str(mode).strip().lower() == "offline" else "auto"
-        os.environ["PEKKA_LLM_MODE"] = clean
-        return clean
 
     async def _transcribe_audio(self, audio_path: str | Path, language: str | None) -> Any:
         try:
@@ -130,7 +108,7 @@ class PekkaPipeline:
         approval: bool = False,
         on_before_execute: Any | None = None,
     ) -> dict[str, Any]:
-        """Run a Jarvis-style named tool directly through P.E.K.K.A's PermissionLayer & ToolExecutor."""
+        """Run a desktop tool directly through P.E.K.K.A's PermissionLayer and ToolExecutor."""
         intent = direct_call_to_intent(name, args)
         perm = self.permissions.check(intent, approval=approval)
         if perm.blocked:
@@ -146,8 +124,7 @@ class PekkaPipeline:
         if on_before_execute is not None:
             await on_before_execute()
         try:
-            res = await self.tools.execute(intent)
-            return res
+            return await self.tools.execute(intent)
         except ToolExecutionError as exc:
             return {"ok": False, "error": str(exc)}
 
@@ -166,7 +143,7 @@ class PekkaPipeline:
         errors: list[str] = []
         wake_name = wake_name or self.wake_name
 
-        # 1) STT
+        # 1) Offline STT
         raw_text = transcript
         if raw_text is None:
             if audio_path is None:
@@ -251,66 +228,10 @@ class PekkaPipeline:
             # until the action and the final spoken result have both completed.
             try:
                 await self.tts.speak("On it.", play_local=True)
-            except Exception:
-                # TTS trouble should not prevent a requested screen/app action.
+            except Exception:  # noqa: BLE001
                 pass
 
-        # 4A) Gemini fast Flash native tool-calling path (when PEKKA_LLM_MODE != offline and key configured)
-        if cleaned and self.gemini.configured:
-            try:
-                gem = await self.gemini.run_turn(
-                    system=JARVIS_SYSTEM,
-                    user_text=cleaned,
-                    context_summary=context,
-                    tool_schemas=JARVIS_TOOLS,
-                    execute_tool=lambda fn, fargs: self.execute_named_tool(
-                        fn, fargs, approval=approval, on_before_execute=acknowledge_action
-                    ),
-                )
-                if gem.pending_approval is not None:
-                    pend_intent = self._pending_intent or Intent(
-                        intent="needs_approval",
-                        tool=(gem.pending_approval or {}).get("tool"),
-                        response_text=gem.response_text,
-                        requires_approval=True,
-                        reason=str((gem.pending_approval or {}).get("reason") or "approval needed"),
-                    )
-                    return await self._finish(
-                        cleaned=cleaned,
-                        intent=pend_intent,
-                        permission=PermissionDecision(False, True, False, pend_intent.reason or "needs approval"),
-                        tool_result=gem.last_tool_result,
-                        response_text=gem.response_text,
-                        speak=speak,
-                        play_local=play_local,
-                        require_wake_word=require_wake_word,
-                        wake_triggered=wake_triggered,
-                        errors=tuple(errors),
-                    )
-                used_intent = (
-                    direct_call_to_intent(gem.last_tool_name, gem.last_tool_args or {}, response_text=gem.response_text, done=True)
-                    if gem.last_tool_name
-                    else Intent(intent="chat", tool=None, response_text=gem.response_text, raw={"model": gem.model})
-                )
-                response_text = gem.response_text or _response_from_tool(gem.last_tool_result) or "Done."
-                self.memory.add_turn("user", cleaned)
-                self.memory.add_turn("assistant", response_text, tool=used_intent.tool_name)
-                return await self._finish(
-                    cleaned=cleaned,
-                    intent=used_intent,
-                    permission=PermissionDecision(True, False, False, f"gemini:{gem.model}"),
-                    tool_result=gem.last_tool_result,
-                    response_text=response_text,
-                    speak=speak,
-                    play_local=play_local,
-                    require_wake_word=require_wake_word,
-                    wake_triggered=wake_triggered,
-                    errors=tuple(errors),
-                )
-            except GeminiUnavailable as exc:
-                errors.append(f"gemini fallback to offline ({exc})")
-
-        # 4B) Offline Local LLM (Ollama) -> Offline Rule Parser fallback
+        # 4) Offline Local LLM (Ollama) -> Offline Rule Parser fallback
         try:
             intent = await detect_intent(self.llm, cleaned, wake_name=wake_name, context=context)
         except LocalLLMUnavailable as exc:

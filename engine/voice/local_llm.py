@@ -1,4 +1,4 @@
-"""Local LLM access for P.E.K.K.A (Ollama / OpenAI-compatible API with persistent httpx pooling)."""
+"""Offline local LLM access for P.E.K.K.A (localhost Ollama / local OpenAI-compatible runtime with httpx pooling)."""
 
 from __future__ import annotations
 

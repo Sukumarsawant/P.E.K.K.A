@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "awaaz",
+  "productName": "pekka",
   "version": "0.1.0",
-  "identifier": "com.tauri.dev",
+  "identifier": "com.pekka.desktop",
   "build": {
     "frontendDist": "../out",
     "devUrl": "http://localhost:3000",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "NOVA",
+        "title": "P.E.K.K.A",
         "width": 380,
         "height": 170,
         "resizable": false,

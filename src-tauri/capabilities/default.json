@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "enables the default and floating window permissions for NOVA",
+  "description": "enables the default and floating window permissions for P.E.K.K.A",
   "windows": [
     "main"
   ],

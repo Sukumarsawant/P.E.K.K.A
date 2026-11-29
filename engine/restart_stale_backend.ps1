@@ -36,7 +36,7 @@ if (-not $latestSource) { exit 0 }
 $startedAt = [datetime]$backend.CreationDate
 if (-not $differentProject -and $latestSource.LastWriteTime -le $startedAt) { exit 0 }
 
-Write-Host "Replacing the verified P.E.K.K.A. backend on port 8000 with Offline-Voice-Agent's backend..."
+Write-Host "Replacing the stale P.E.K.K.A. backend on port 8000 with this workspace's backend..."
 Stop-Process -Id $backend.ProcessId -Force
 $deadline = [DateTime]::UtcNow.AddSeconds(20)
 do {

@@ -62,11 +62,9 @@ function getRuntimeWarnings(backendHealth, voiceDiagnostics) {
   } else if (backendHealth.modelStatus === "loading") {
     warnings.push("Speech model is loading.");
   }
-  const usingGemini = Boolean(voiceDiagnostics?.gemini?.configured) && voiceDiagnostics?.mode !== "offline";
-  if (!usingGemini && voiceDiagnostics?.llm?.configured && voiceDiagnostics.llm.reachable === false) {
+  if (voiceDiagnostics?.llm?.configured && voiceDiagnostics.llm.reachable === false) {
     warnings.push("Local LLM is offline; basic intent rules are active.");
   } else if (
-    !usingGemini &&
     voiceDiagnostics?.llm?.configured &&
     voiceDiagnostics.llm.model_available === false
   ) {

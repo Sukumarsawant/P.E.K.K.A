@@ -22,7 +22,7 @@ _I = {"type": "integer"}
 _B = {"type": "boolean"}
 _ARR_S = {"type": "array", "items": {"type": "string"}}
 
-# Native function declarations for Gemini / structured tool-calling LLMs.
+# Native function declarations for structured tool-calling offline local LLMs.
 # Each maps directly either to an engine.vision.service action or pekka_ocr / pekka_screen.
 JARVIS_TOOLS: list[dict[str, Any]] = [
     {"name": "open_app", "description": "Open an installed Windows app by name (e.g. 'chrome', 'spotify', 'notepad', 'whatsapp', 'vs code').", "parameters": _obj({"name": _S}, ["name"])},
@@ -58,7 +58,7 @@ DIRECT_ACTIONS = {t["name"] for t in JARVIS_TOOLS} - {"read_screen", "screenshot
 
 
 def direct_call_to_intent(name: str, args: dict[str, Any], *, response_text: str = "", done: bool = False) -> Intent:
-    """Convert a native tool call (e.g. from Gemini) into an Intent checked by PermissionLayer."""
+    """Convert a native tool call into an Intent checked by PermissionLayer."""
     clean_args = dict(args or {})
     action = str(clean_args.get("action") or "").lower()
     if name in {"read_screen", "screen_text", "ocr_screen"} or (
