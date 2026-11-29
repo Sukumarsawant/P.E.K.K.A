@@ -5,8 +5,9 @@
 Run these checks from the repository root (`P.E.K.K.A`):
 
 ```powershell
-# Frontend lint and static production build (zero external network fetches)
+# Frontend lint, unit tests, and static production build (zero external network fetches)
 npm run lint
+npm test
 npm run build
 
 # Offline backend unit & FastAPI TestClient suite
